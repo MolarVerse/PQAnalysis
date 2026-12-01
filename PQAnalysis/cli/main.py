@@ -27,11 +27,6 @@ _COMMANDS = {  # pylint: disable=consider-using-namedtuple-or-dataclass
         "AddMoleculesCLI",
         "Add molecules to restart files.",
     ),
-    "build_nep_traj": (
-        ".build_nep_traj",
-        "BuildNEPTrajCLI",
-        "Build Neuroevolution Potential training and test trajectories.",
-    ),
     "build_spectrum": (
         ".build_spectrum",
         "BuildSpectrumCLI",
