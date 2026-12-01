@@ -170,7 +170,7 @@ def test_write_extxyz_ase_profile_converts_energy_like_units():
 
     assert f"energy={-1.5 * conversion_factor:.10f}" in lines[1]
     assert f"{1.0 * conversion_factor:.10f}" in lines[2]
-    assert f"{9.0 * conversion_factor:.10f}" in lines[1]
+    assert f'stress="{-9.0 * conversion_factor:.10f}' in lines[1]
 
     ase_frame = ase_read("ase.extxyz", index=0)
     assert np.isclose(ase_frame.calc.results["energy"], -1.5 * conversion_factor)
@@ -317,9 +317,9 @@ def test_write_extxyz_nep_profile_uses_gpumd_convention():
         f"{3.0 * conversion_factor:.10f}"
     ) in lines[1]
     assert (
-        f'stress="{9.0 * conversion_factor:.10f} '
-        f"{8.0 * conversion_factor:.10f} "
-        f"{7.0 * conversion_factor:.10f}"
+        f'stress="{-9.0 * conversion_factor:.10f} '
+        f"{-8.0 * conversion_factor:.10f} "
+        f"{-7.0 * conversion_factor:.10f}"
     ) in lines[1]
     assert (
         f"H 0.0000000000 0.0000000000 0.0000000000 "
@@ -327,6 +327,34 @@ def test_write_extxyz_nep_profile_uses_gpumd_convention():
         f"{2.0 * conversion_factor:.10f} "
         f"{3.0 * conversion_factor:.10f}"
     ) == lines[2]
+
+
+@pytest.mark.usefixtures("tmpdir")
+def test_write_extxyz_nep_profile_virial_matches_stress():
+    # GPUMD rejects a frame unless virial == -stress * volume
+    virial = np.array([[3.0, 1.0, 0.0], [1.0, 2.0, 0.5], [0.0, 0.5, 4.0]])
+    cell = Cell(10.0, 11.0, 12.0)
+    frame = AtomicSystem(
+        atoms=[Atom("h")],
+        pos=np.zeros((1, 3)),
+        energy=-1.5,
+        virial=virial,
+        stress=virial / cell.volume,
+        cell=cell,
+    )
+
+    TrajectoryWriter("nep.extxyz", extxyz_profile=ExtXYZProfile.NEP).write(
+        frame, traj_type="extxyz"
+    )
+
+    with open("nep.extxyz", "r", encoding="utf-8") as file:
+        comment = file.read().splitlines()[1]
+
+    def tensor(key):
+        values = comment.split(f'{key}="')[1].split('"')[0].split()
+        return np.array(values, dtype=float).reshape(3, 3)
+
+    assert np.allclose(tensor("virial"), -tensor("stress") * cell.volume)
 
 
 
