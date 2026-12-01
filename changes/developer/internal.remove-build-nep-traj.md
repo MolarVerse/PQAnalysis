@@ -1,0 +1,2 @@
+- Add the train/test split as `_test_frame_mask` in `io/conversion_api.py`, with the same frame pick as the old NEP writer (#375).
+- Remove `PQAnalysis.io.nep`, the `build_nep_traj` CLI and their tests (#375).

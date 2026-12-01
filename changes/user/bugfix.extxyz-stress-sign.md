@@ -1,0 +1,1 @@
+- The `nep` and `ase` extxyz profiles write the stress with the opposite sign of PQ, as GPUMD and ASE expect; GPUMD rejected frames that had both virial and stress (#375).
