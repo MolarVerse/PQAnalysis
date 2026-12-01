@@ -11,11 +11,13 @@ from beartype.typing import List
 
 from PQAnalysis.core import Atoms, Cell, Residue, Residues
 from PQAnalysis.topology import Topology
-from PQAnalysis.traj import MDEngineFormat
+from PQAnalysis.traj import MDEngineFormat, Trajectory
 from PQAnalysis.io.formats import ExtXYZProfile, FileWritingMode
 from PQAnalysis.type_checking import runtime_type_checking
 from PQAnalysis.exceptions import PQValueError
+from PQAnalysis.types import PositiveReal
 from PQAnalysis.utils.custom_logging import setup_logger
+from PQAnalysis.utils.random import get_random_seed
 from PQAnalysis import __package_name__
 
 from .moldescriptor_reader import MoldescriptorReader
@@ -385,12 +387,13 @@ def traj2qmcfc(
 
 
 @runtime_type_checking
-def traj2extxyz(
+def traj2extxyz(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     trajectory_files: List[str],
     output: str | None = None,
     mode: FileWritingMode | str = "w",
     md_format: MDEngineFormat | str = MDEngineFormat.PQ,
     extxyz_profile: ExtXYZProfile | str = ExtXYZProfile.ASE,
+    test_ratio: PositiveReal = 0.0,
 ) -> None:
     """
     Converts one or more PQ xyz or PQ extended xyz trajectory files to
@@ -415,13 +418,33 @@ def traj2extxyz(
     extxyz_profile : ExtXYZProfile | str, optional
         The unit convention for the extended xyz output. The default is
         ExtXYZProfile.ASE.
+    test_ratio : PositiveReal, optional
+        The fraction of frames, rounded up, written to ``<output>_test``
+        instead of ``output``, by default 0.0 (no split). The frames are
+        picked at random; set the CONSTANT_SEED environment variable for a
+        reproducible split.
+
+    Raises
+    ------
+    PQValueError
+        If test_ratio is larger than 1, or is set without an output file.
     """
+
+    if test_ratio > 1.0 or (test_ratio > 0.0 and output is None):
+        logger.error(
+            (
+                f"The test ratio {test_ratio} must be at most 1 and needs "
+                "an output file."
+            ),
+            exception=PQValueError
+        )
 
     writer = TrajectoryWriter(
         filename=output,
         mode=mode,
         extxyz_profile=extxyz_profile,
     )
+    frames = []
 
     for filename in trajectory_files:
         is_extxyz, units = _read_extxyz_units(filename)
@@ -436,7 +459,51 @@ def traj2extxyz(
         )
         trajectory = reader.read()
 
-        writer.write(trajectory, traj_type="extxyz")
+        if test_ratio > 0.0:
+            frames.extend(trajectory)
+        else:
+            writer.write(trajectory, traj_type="extxyz")
+
+    if test_ratio > 0.0:
+        train, test = _split_test_frames(frames, test_ratio)
+
+        writer.write(Trajectory(train), traj_type="extxyz")
+        TrajectoryWriter(
+            filename=f"{output}_test",
+            mode=mode,
+            extxyz_profile=extxyz_profile,
+        ).write(Trajectory(test), traj_type="extxyz")
+
+
+def _split_test_frames(frames: list, test_ratio: float) -> tuple[list, list]:
+    """
+    Picks ceil(len(frames) * test_ratio) random test frames, seeded by
+    :py:func:`PQAnalysis.utils.random.get_random_seed`.
+
+    Parameters
+    ----------
+    frames : list
+        The frames.
+    test_ratio : float
+        The fraction of test frames.
+
+    Returns
+    -------
+    tuple[list, list]
+        The train and the test frames, each in their input order.
+    """
+    n_train = len(frames) - int(np.ceil(len(frames) * test_ratio))
+
+    indices = np.arange(len(frames))
+    np.random.default_rng(seed=get_random_seed()).shuffle(indices)
+
+    is_test = np.zeros(len(frames), dtype=bool)
+    is_test[indices[n_train:]] = True
+
+    return (
+        [frame for frame, test in zip(frames, is_test) if not test],
+        [frame for frame, test in zip(frames, is_test) if test],
+    )
 
 
 def _read_extxyz_units(filename: str) -> tuple[bool, str | None]:

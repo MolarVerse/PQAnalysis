@@ -1,0 +1,1 @@
+- `traj2extxyz --test-ratio R` writes a random fraction R of the frames to `<output>_test` and the rest to the output file (#375).

@@ -1,0 +1,1 @@
+- `build_nep_traj` is removed: use `traj2extxyz --extxyz-profile nep --test-ratio R` on PQ extended xyz output, and join several runs with `cat` first (#375).
