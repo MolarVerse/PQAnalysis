@@ -7,7 +7,7 @@ from PQAnalysis.cli.traj2extxyz import Traj2ExtXYZCLI, main, traj2extxyz
 from PQAnalysis.cli.main import main as pqanalysis_main
 from PQAnalysis.core import Atom, Cell
 from PQAnalysis.io import read_trajectory
-from PQAnalysis.io.conversion_api import _test_frame_mask
+from PQAnalysis.io.conversion_api import _split_test_frames
 from PQAnalysis.traj import TrajectoryFormat
 
 from PQAnalysis.exceptions import PQValueError
@@ -208,15 +208,15 @@ def test_traj2extxyz_rejects_converted_files(caplog):
 
 
 @pytest.mark.parametrize(("n_frames", "ratio", "n_test"), [(10, 0.25, 3), (4, 1.0, 4)])
-def test_test_frame_mask(monkeypatch, n_frames, ratio, n_test):
+def test_split_test_frames(monkeypatch, n_frames, ratio, n_test):
     monkeypatch.setenv("CONSTANT_SEED", "7")
 
-    is_test = _test_frame_mask(n_frames, ratio)
+    train, test = _split_test_frames(list(range(n_frames)), ratio)
 
     indices = np.arange(n_frames)
     np.random.default_rng(seed=7).shuffle(indices)
-    assert is_test.sum() == n_test
-    assert np.array_equal(np.flatnonzero(is_test), np.sort(indices[n_frames - n_test:]))
+    assert test == sorted(indices[n_frames - n_test:])
+    assert train == sorted(indices[:n_frames - n_test])
 
 
 def _write_pq_xyz_frames(filename: str, n_frames: int) -> None:
@@ -237,11 +237,10 @@ def test_traj2extxyz_test_ratio_splits_frames(monkeypatch):
 
     train = read_trajectory("train.xyz", traj_format=TrajectoryFormat.EXTXYZ)
     test = read_trajectory("train.xyz_test", traj_format=TrajectoryFormat.EXTXYZ)
-    x = [0.0, 1.0, 2.0, 0.0, 1.0]
-    is_test = _test_frame_mask(5, 0.4)
+    expected = _split_test_frames([0.0, 1.0, 2.0, 0.0, 1.0], 0.4)
 
-    assert [f.pos[0][0] for f in train] == [v for v, t in zip(x, is_test) if not t]
-    assert [f.pos[0][0] for f in test] == [v for v, t in zip(x, is_test) if t]
+    assert [f.pos[0][0] for f in train] == expected[0]
+    assert [f.pos[0][0] for f in test] == expected[1]
 
 
 @pytest.mark.parametrize(("output", "ratio"), [("out.xyz", 1.5), (None, 0.5)])

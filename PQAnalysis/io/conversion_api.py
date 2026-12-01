@@ -387,7 +387,7 @@ def traj2qmcfc(
 
 
 @runtime_type_checking
-def traj2extxyz(
+def traj2extxyz(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     trajectory_files: List[str],
     output: str | None = None,
     mode: FileWritingMode | str = "w",
@@ -465,9 +465,7 @@ def traj2extxyz(
             writer.write(trajectory, traj_type="extxyz")
 
     if test_ratio > 0.0:
-        is_test = _test_frame_mask(len(frames), test_ratio)
-        train = [frame for frame, test in zip(frames, is_test) if not test]
-        test = [frame for frame, test in zip(frames, is_test) if test]
+        train, test = _split_test_frames(frames, test_ratio)
 
         writer.write(Trajectory(train), traj_type="extxyz")
         TrajectoryWriter(
@@ -477,32 +475,35 @@ def traj2extxyz(
         ).write(Trajectory(test), traj_type="extxyz")
 
 
-def _test_frame_mask(n_frames: int, test_ratio: float) -> np.ndarray:
+def _split_test_frames(frames: list, test_ratio: float) -> tuple[list, list]:
     """
-    Picks ceil(n_frames * test_ratio) random test frames, seeded by
+    Picks ceil(len(frames) * test_ratio) random test frames, seeded by
     :py:func:`PQAnalysis.utils.random.get_random_seed`.
 
     Parameters
     ----------
-    n_frames : int
-        The number of frames.
+    frames : list
+        The frames.
     test_ratio : float
         The fraction of test frames.
 
     Returns
     -------
-    np.ndarray
-        A boolean mask, True for the test frames.
+    tuple[list, list]
+        The train and the test frames, each in their input order.
     """
-    n_train = n_frames - int(np.ceil(n_frames * test_ratio))
+    n_train = len(frames) - int(np.ceil(len(frames) * test_ratio))
 
-    indices = np.arange(n_frames)
+    indices = np.arange(len(frames))
     np.random.default_rng(seed=get_random_seed()).shuffle(indices)
 
-    is_test = np.zeros(n_frames, dtype=bool)
+    is_test = np.zeros(len(frames), dtype=bool)
     is_test[indices[n_train:]] = True
 
-    return is_test
+    return (
+        [frame for frame, test in zip(frames, is_test) if not test],
+        [frame for frame, test in zip(frames, is_test) if test],
+    )
 
 
 def _read_extxyz_units(filename: str) -> tuple[bool, str | None]:
