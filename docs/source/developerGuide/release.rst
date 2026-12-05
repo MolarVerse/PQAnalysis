@@ -85,9 +85,30 @@ Do not consider the release complete until all of these are confirmed:
 * the new version is available from PyPI;
 * the GitHub release contains the signed distribution artifacts;
 * the GitHub release notes match the changelog entries of the release PR;
+* the release is the newest version of the Zenodo record
+  ``10.5281/zenodo.11322103``;
 * the documentation workflow deployed the verified ``main`` build;
 * a clean environment can install the published version and run
   ``pqanalysis --version``.
 
 Published PyPI files are immutable. Correct a defective release with a new
 patch release rather than moving or reusing its tag.
+
+Zenodo archive
+--------------
+
+After the GitHub release, the release workflow runs **Zenodo Archive**. It
+adds the release source as a new version of the PQAnalysis record, so the DOI
+``10.5281/zenodo.11322103`` always resolves to the latest release. Each version
+also gets its own DOI. A release that is already on Zenodo is skipped, so
+re-runs are safe.
+
+To archive a missed release, open **Actions**, select **Zenodo Archive**, click
+**Run workflow**, enter the version (for example ``v1.9.0``) and run it. Archive
+missed releases from oldest to newest: Zenodo lists versions in upload order.
+
+The job needs the repository secret ``ZENODO_TOKEN``, a Zenodo token of the
+record owner with the scopes ``deposit:write`` and ``deposit:actions``. To try
+it first, check **sandbox**, enter a record id from ``sandbox.zenodo.org`` and
+add ``ZENODO_SANDBOX_TOKEN``. If the secret is missing, the job fails after the
+GitHub release is published; add the secret and re-run the failed job.
