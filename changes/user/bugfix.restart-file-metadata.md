@@ -1,0 +1,1 @@
+- Read restart files with the `!META_DATA` lines written by newer PQ versions (any key is ignored); files without metadata are read as before.
