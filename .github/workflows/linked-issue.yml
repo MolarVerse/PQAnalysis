@@ -11,12 +11,14 @@ on:
 
 jobs:
   check-linked-issue:
-    # Not for a release pull request (release/vX.Y.Z or dev -> main): it
-    # merges already reviewed work and closes no issue of its own. Every other
-    # pull request needs its issue.
+    # Not for a release pull request (release/vX.Y.Z or dev -> main) and not
+    # for the merge of main back into dev (merge/...): they merge already
+    # reviewed work and close no issue of their own. Every other pull request
+    # needs its issue.
     if: >-
       github.event_name != 'pull_request' ||
       !(startsWith(github.head_ref, 'release/') ||
+      startsWith(github.head_ref, 'merge/') ||
       (github.head_ref == 'dev' && github.base_ref == 'main'))
     runs-on: ubuntu-24.04
     permissions:
