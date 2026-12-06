@@ -1,0 +1,1 @@
+- The `Merge main back into dev` workflow now merges with its own merge commit and merges its pull request itself when it only changes changelog files; other changes stay open for review.

@@ -2,8 +2,9 @@ name: Merge main back into dev
 
 # A release adds commits that exist only on main (stamped changelogs, removed
 # fragments, the merge commit). Until they are in dev, Create Release PR
-# refuses to run. This opens the pull request that brings them back; it never
-# merges it. Merge that pull request with a merge commit, not a squash.
+# refuses to run. This opens the pull request that brings them back and merges
+# it (with a merge commit) when it only brings in changelog files. Any other
+# change stays open for a human to review.
 
 on:
   push:
@@ -64,7 +65,7 @@ jobs:
           else
             git switch -c "$BRANCH"
           fi
-          if ! git merge --no-edit origin/main; then
+          if ! git merge --no-ff --no-edit origin/main; then
             git merge --abort
             echo "::error::main cannot be merged into dev without conflicts; merge main into dev by hand."
             exit 1
@@ -77,17 +78,33 @@ jobs:
           BRANCH: merge/main-into-dev
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
-          if [ -n "$(gh pr list --base dev --head "$BRANCH" --state open --json number -q '.[].number')" ]; then
-            echo "A merge-back pull request is already open and was updated."
+          if [ -z "$(gh pr list --base dev --head "$BRANCH" --state open --json number -q '.[].number')" ]; then
+            {
+              echo "Brings the commits of \`main\` (the release changelogs and consumed fragments) into \`dev\`, so that \`Create Release PR\` can run again."
+              echo
+              echo "Opened by the *Merge main back into dev* workflow. It is merged automatically when it only changes \`CHANGELOG.md\`, \`DEV-CHANGELOG.md\` and \`changes/\`; otherwise please review it and merge with a merge commit, not a squash."
+            } > body.md
+            gh pr create \
+              --base dev \
+              --head "$BRANCH" \
+              --title "chore: merge main into dev" \
+              --body-file body.md
+          fi
+
+      # The release pull request was reviewed and its commit was checked on
+      # main, so a merge that only brings in the changelog files needs no
+      # second review. Everything else (e.g. a fix committed to main) does.
+      - name: Merge the pull request if it only changes changelog files
+        if: steps.check.outputs.needed == 'true'
+        env:
+          BRANCH: merge/main-into-dev
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          files=$(gh pr diff "$BRANCH" --name-only)
+          other=$(printf '%s\n' "$files" | grep -v -E '^(CHANGELOG\.md|DEV-CHANGELOG\.md|changes/.+)$' || true)
+          if [ -n "$other" ]; then
+            echo "::notice::The pull request changes other files, it stays open for review:"
+            echo "$other"
             exit 0
           fi
-          {
-            echo "Brings the commits of \`main\` (the release changelogs and consumed fragments) into \`dev\`, so that \`Create Release PR\` can run again."
-            echo
-            echo "Opened by the *Merge main back into dev* workflow. Please merge with a merge commit, not a squash."
-          } > body.md
-          gh pr create \
-            --base dev \
-            --head "$BRANCH" \
-            --title "chore: merge main into dev" \
-            --body-file body.md
+          gh pr merge "$BRANCH" --merge
