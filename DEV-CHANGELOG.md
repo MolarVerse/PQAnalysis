@@ -8,6 +8,13 @@ in `CHANGELOG.md`.
 ## Next Release
 
 <!-- insertion marker -->
+## [v1.11.0](https://github.com/MolarVerse/PQAnalysis/releases/tag/v1.11.0) - 2026-12-06
+
+### CI
+
+- Add the `Merge main back into dev` workflow, which opens the pull request that merges `main` into `dev` after every push to `main`, and exempt `merge/*` branches from the linked-issue check.
+- Archive each published release as a new version of the Zenodo record with `scripts/zenodo_archive.py`; `Zenodo Archive` can also be run by hand for missed releases.
+
 ## [v1.10.0](https://github.com/MolarVerse/PQAnalysis/releases/tag/v1.10.0) - 2026-11-27
 
 ### Enhancements
