@@ -1,1 +1,0 @@
-- Add the `Merge main back into dev` workflow, which opens the pull request that merges `main` into `dev` after every push to `main`, and exempt `merge/*` branches from the linked-issue check.

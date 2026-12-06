@@ -12,6 +12,12 @@ implementation changes are documented in
 ## Next Release
 
 <!-- insertion marker -->
+## [v1.11.0](https://github.com/MolarVerse/PQAnalysis/releases/tag/v1.11.0) - 2026-12-06
+
+### Bug Fixes
+
+- Read restart files with the `!META_DATA` lines written by newer PQ versions (any key is ignored); files without metadata are read as before.
+
 ## [v1.10.0](https://github.com/MolarVerse/PQAnalysis/releases/tag/v1.10.0) - 2026-11-27
 
 ### New Features
