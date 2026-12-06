@@ -143,6 +143,7 @@ Treat as compatibility surfaces: non-underscored names imported by a package `__
 | `benchmarks.yml` | push to `main`/`dev` and PRs touching the package or benchmarks | Runs every benchmark once without timing so the suite cannot rot |
 | `perf.yml` | PRs touching the package or benchmarks, manual | Times base and head on one runner (`scripts/perf_compare.py`), fails if a benchmark is more than 10 % slower and keeps the table in a sticky PR comment; maintainers can set `perf-regression-accepted` |
 | `changelog.yml` | PRs to `dev` | Runs the changelog tooling tests and requires a valid changelog fragment (or the `skip-changelog` label) |
+| `merge-back.yml` | push to `main` | Opens the PR that merges `main` back into `dev` (branch `merge/main-into-dev`); never merges it |
 | `create-release-pr.yml` | Manual | Creates `release/vX.Y.Z` from `dev`, stamps the changelogs, opens the release PR to `main` |
 | `linked-issue.yml` | PRs, manual | Requires a linked issue (`Closes #N`, `Fixes #N`, `Resolves #N` or `Related to #N`); release PRs are exempt |
 
@@ -193,7 +194,7 @@ changes/developer/<category>.<title>.md
 
 Releases are cut by maintainers only; coding assistants must not do this.
 
-1. Merge `main` into `dev` if `main` has commits that `dev` lacks (the workflow in step 2 refuses otherwise).
+1. Merge `main` into `dev` if `main` has commits that `dev` lacks (the workflow in step 2 refuses otherwise). The `merge-back.yml` workflow opens this pull request after every push to `main`; merge it with a merge commit.
 2. Run the **Create Release PR** workflow with the version (`vX.Y.Z`). It creates `release/vX.Y.Z` from `dev`, stamps `CHANGELOG.md` and `DEV-CHANGELOG.md` from the fragments and opens a PR to `main`.
 3. Run `bash pytest.sh` and the strict docs build + link check, then merge the release PR.
 4. Tag the merge commit on `main` with `vMAJOR.MINOR.PATCH` (annotated tag).

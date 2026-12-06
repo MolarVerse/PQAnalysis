@@ -46,6 +46,12 @@ class RestartFileReader(BaseReader):
     z vel of previous step, x force of previous step, y force of previous 
     step and z force of previous step. The old values are ignored.
 
+    Newer PQ versions start the restart file with metadata lines of the form
+    ``!META_DATA <key> <value>`` (e.g. ``!META_DATA Version v1.1.0``). These
+    lines are ignored, whatever their key, so that restart files with and
+    without metadata can be read and new metadata keys do not break the
+    reader.
+
     For more information on how the restart file of PQ simulations is 
     structured, see the corresponding documentation of the 
     `PQ <https://molarverse.github.io/PQ>`_ code.
@@ -138,6 +144,8 @@ class RestartFileReader(BaseReader):
                 elif line[0].lower() == "step":
                     continue
                 elif line[0].lower() == "chi":
+                    continue
+                elif line[0].lower().replace("-", "_") == "!meta_data":
                     continue
                 else:
                     atom_lines.append(" ".join(line))
