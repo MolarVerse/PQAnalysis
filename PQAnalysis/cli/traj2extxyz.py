@@ -79,6 +79,16 @@ class Traj2ExtXYZCLI(CLIBase):
                 "or 'pq' for native PQ units."
             ),
         )
+        parser.add_argument(
+            "--test-ratio",
+            type=float,
+            default=0.0,
+            help=(
+                "Fraction of frames, rounded up, written to <output>_test "
+                "instead of the output file, by default 0 (no split). Frames "
+                "are picked at random; set CONSTANT_SEED to repeat a split."
+            ),
+        )
 
     @classmethod
     def run(cls, args) -> None:
@@ -96,6 +106,7 @@ class Traj2ExtXYZCLI(CLIBase):
             args.mode,
             args.engine,
             args.extxyz_profile,
+            args.test_ratio,
         )
 
 

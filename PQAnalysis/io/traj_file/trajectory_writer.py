@@ -323,6 +323,9 @@ class TrajectoryWriter(BaseWriter):
 
         if frame.has_stress:
             stress = self._convert_extxyz_energy_like(frame.stress)
+            # PQ stress has the sign of the virial, ASE and GPUMD the opposite
+            if self.extxyz_profile != ExtXYZProfile.PQ:
+                stress = -stress
             metadata.append(
                 f'stress="{self._format_extxyz_matrix(stress)}"'
             )

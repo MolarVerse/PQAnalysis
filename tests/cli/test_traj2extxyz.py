@@ -7,6 +7,7 @@ from PQAnalysis.cli.traj2extxyz import Traj2ExtXYZCLI, main, traj2extxyz
 from PQAnalysis.cli.main import main as pqanalysis_main
 from PQAnalysis.core import Atom, Cell
 from PQAnalysis.io import read_trajectory
+from PQAnalysis.io.conversion_api import _split_test_frames
 from PQAnalysis.traj import TrajectoryFormat
 
 from PQAnalysis.exceptions import PQValueError
@@ -77,6 +78,7 @@ def test_run_passes_extxyz_profile():
         engine="PQ",
         mode="w",
         extxyz_profile="pq",
+        test_ratio=0.25,
     )
 
     with mock.patch("PQAnalysis.cli.traj2extxyz.traj2extxyz") as convert:
@@ -88,6 +90,7 @@ def test_run_passes_extxyz_profile():
         "w",
         "PQ",
         "pq",
+        0.25,
     )
 
 
@@ -99,6 +102,7 @@ def test_run_passes_extxyz_profile():
         engine="PQ",
         mode="w",
         extxyz_profile="ase",
+        test_ratio=0.0,
         log_file=None,
         logging_level="INFO",
     )
@@ -120,6 +124,7 @@ def main_traj2extxyz(mock_args):
         engine="PQ",
         mode="w",
         extxyz_profile="ase",
+        test_ratio=0.0,
         log_file=None,
         logging_level="INFO",
     )
@@ -199,4 +204,55 @@ def test_traj2extxyz_rejects_converted_files(caplog):
         traj2extxyz,
         ["ase.extxyz"],
         output="twice.extxyz",
+    )
+
+
+@pytest.mark.parametrize(("n_frames", "ratio", "n_test"), [(10, 0.25, 3), (4, 1.0, 4)])
+def test_split_test_frames(monkeypatch, n_frames, ratio, n_test):
+    monkeypatch.setenv("CONSTANT_SEED", "7")
+
+    train, test = _split_test_frames(list(range(n_frames)), ratio)
+
+    indices = np.arange(n_frames)
+    np.random.default_rng(seed=7).shuffle(indices)
+    assert test == sorted(indices[n_frames - n_test:])
+    assert train == sorted(indices[:n_frames - n_test])
+
+
+def _write_pq_xyz_frames(filename: str, n_frames: int) -> None:
+    with open(filename, "w", encoding="utf-8") as file:
+        for i in range(n_frames):
+            print("1 10.0 10.0 10.0 90.0 90.0 90.0", file=file)
+            print("", file=file)
+            print(f"H {float(i)} 0.0 0.0", file=file)
+
+
+@pytest.mark.usefixtures("tmpdir")
+def test_traj2extxyz_test_ratio_splits_frames(monkeypatch):
+    monkeypatch.setenv("CONSTANT_SEED", "3")
+    _write_pq_xyz_frames("a.xyz", 3)
+    _write_pq_xyz_frames("b.xyz", 2)
+
+    traj2extxyz(["a.xyz", "b.xyz"], output="train.xyz", test_ratio=0.4)
+
+    train = read_trajectory("train.xyz", traj_format=TrajectoryFormat.EXTXYZ)
+    test = read_trajectory("train.xyz_test", traj_format=TrajectoryFormat.EXTXYZ)
+    expected = _split_test_frames([0.0, 1.0, 2.0, 0.0, 1.0], 0.4)
+
+    assert [f.pos[0][0] for f in train] == expected[0]
+    assert [f.pos[0][0] for f in test] == expected[1]
+
+
+@pytest.mark.parametrize(("output", "ratio"), [("out.xyz", 1.5), (None, 0.5)])
+def test_traj2extxyz_rejects_bad_test_ratio(caplog, output, ratio):
+    assert_logging_with_exception(
+        caplog,
+        "io.conversion_api",
+        "ERROR",
+        f"The test ratio {ratio} must be at most 1 and needs an output file.",
+        PQValueError,
+        traj2extxyz,
+        ["input.xyz"],
+        output=output,
+        test_ratio=ratio,
     )
