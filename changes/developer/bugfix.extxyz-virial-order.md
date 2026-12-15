@@ -1,0 +1,1 @@
+- `ExtXYZFrameReader` reads `virial` and `stress` in C order unless `units=ase`; the extxyz writer flattens them in Fortran order only for the `ase` profile, matching `ase.io.extxyz` (#395).

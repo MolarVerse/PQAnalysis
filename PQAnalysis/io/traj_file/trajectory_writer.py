@@ -382,9 +382,10 @@ class TrajectoryWriter(BaseWriter):
 
     def _format_extxyz_matrix(self, values: Np2DNumberArray) -> str:
         """
-        Formats a 3x3 extended xyz metadata matrix.
+        Formats a 3x3 extended xyz metadata matrix, in Fortran order for
+        ASE and row by row for PQ and GPUMD.
         """
-        order = "C" if self._is_gpumd_extxyz_profile() else "F"
+        order = "F" if self.extxyz_profile == ExtXYZProfile.ASE else "C"
 
         return " ".join(
             self._format_extxyz_value(value)
