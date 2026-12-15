@@ -259,6 +259,10 @@ class ExtXYZProfile(BaseEnumFormat):
 
     """
     An enumeration of supported extended xyz unit conventions.
+
+    The ``virial`` and ``stress`` are written row by row (``xx xy xz yx
+    ...``) for PQ and NEP and in Fortran order for ASE, so that each
+    target reads back the same tensor.
     """
 
     #: ASE/libAtoms-compatible units: eV, eV/Angstrom, eV/Angstrom^3.

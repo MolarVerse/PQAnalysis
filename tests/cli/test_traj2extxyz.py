@@ -256,3 +256,69 @@ def test_traj2extxyz_rejects_bad_test_ratio(caplog, output, ratio):
         output=output,
         test_ratio=ratio,
     )
+
+
+# not symmetric, as the virial of rigid or constrained molecules
+PQ_VIRIAL = np.array(
+    [[1.0, 2.0, 3.0], [-4.0, 5.0, 6.0], [7.0, -8.0, 9.0]]
+)
+
+
+def _write_pq_virial_run(name: str) -> None:
+    virial = " ".join(f"{value}" for value in PQ_VIRIAL.flatten())
+    with open(f"{name}.extxyz", "w", encoding="utf-8") as file:
+        print("1", file=file)
+        print(
+            'Lattice="10 0 0 0 11 0 0 0 12" '
+            "Properties=species:S:1:pos:R:3:forces:R:3 "
+            f'pbc="T T T" step=1 energy=-1.5 virial="{virial}" units=pq',
+            file=file,
+        )
+        print("H 0.0 0.0 0.0 0.5 0.0 0.0", file=file)
+
+    with open(f"{name}.vir", "w", encoding="utf-8") as file:
+        print(f"1 {virial}", file=file)
+
+
+@pytest.mark.usefixtures("tmpdir")
+def test_pq_extxyz_virial_is_the_vir_tensor():
+    from PQAnalysis.io.virial.api import read_virial_file
+
+    _write_pq_virial_run("run")
+
+    frame = read_trajectory("run.extxyz", traj_format=TrajectoryFormat.EXTXYZ)[0]
+
+    assert np.array_equal(frame.virial, PQ_VIRIAL)
+    assert np.array_equal(frame.virial, read_virial_file("run.vir")[0])
+
+
+@pytest.mark.usefixtures("tmpdir")
+def test_virial_order_of_the_profiles():
+    from ase.io import read as ase_read
+
+    _write_pq_virial_run("run")
+    factor = eV / kcal_per_mol
+
+    for profile in ("pq", "ase", "nep"):
+        traj2extxyz(
+            ["run.extxyz"], output=f"{profile}.xyz", extxyz_profile=profile
+        )
+
+    def written(filename):
+        with open(filename, "r", encoding="utf-8") as file:
+            comment = file.read().splitlines()[1]
+        return np.array(comment.split('virial="')[1].split('"')[0].split(), float)
+
+    # GPUMD reads xx xy xz yx yy yz zx zy zz
+    assert np.allclose(written("nep.xyz"), PQ_VIRIAL.flatten() * factor)
+    assert np.allclose(written("pq.xyz"), PQ_VIRIAL.flatten())
+    assert np.allclose(
+        ase_read("ase.xyz", index=0).info["virial"], PQ_VIRIAL * factor
+    )
+
+    for profile in ("pq", "ase", "nep"):
+        frame = read_trajectory(
+            f"{profile}.xyz", traj_format=TrajectoryFormat.EXTXYZ
+        )[0]
+        expected = PQ_VIRIAL if profile == "pq" else PQ_VIRIAL * factor
+        assert np.allclose(frame.virial, expected)

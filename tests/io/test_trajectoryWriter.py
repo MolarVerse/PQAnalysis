@@ -81,8 +81,8 @@ def test_write_extxyz_roundtrip():
         in lines[1]
     )
     assert "energy=-1.5000000000" in lines[1]
-    assert 'virial="1.0000000000 4.0000000000 7.0000000000' in lines[1]
-    assert 'stress="9.0000000000 6.0000000000 3.0000000000' in lines[1]
+    assert 'virial="1.0000000000 2.0000000000 3.0000000000' in lines[1]
+    assert 'stress="9.0000000000 8.0000000000 7.0000000000' in lines[1]
 
     trajectory = read_trajectory("output.extxyz", traj_format="extxyz")
     output_frame = trajectory[0]
@@ -173,6 +173,9 @@ def test_write_extxyz_ase_profile_converts_energy_like_units():
     assert f'stress="{-9.0 * conversion_factor:.10f}' in lines[1]
 
     ase_frame = ase_read("ase.extxyz", index=0)
+    assert np.allclose(
+        ase_frame.info["virial"], frame.virial * conversion_factor
+    )
     assert np.isclose(ase_frame.calc.results["energy"], -1.5 * conversion_factor)
     assert np.allclose(
         ase_frame.calc.results["forces"],

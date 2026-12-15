@@ -197,13 +197,23 @@ def test_extxyz_frame_reader_reads_properties_and_metadata():
     assert frame.cell == Cell(10.0, 20.0, 30.0)
 
 
-def test_extxyz_frame_reader_reads_special_matrices_in_column_major_order():
+@pytest.mark.parametrize(
+    ("units", "virial", "stress"),
+    [
+        ("", "1 2 3 4 5 6 7 8 9", "9 8 7 6 5 4 3 2 1"),
+        (" units=pq", "1 2 3 4 5 6 7 8 9", "9 8 7 6 5 4 3 2 1"),
+        (" units=nep", "1 2 3 4 5 6 7 8 9", "9 8 7 6 5 4 3 2 1"),
+        (" units=ase", "1 4 7 2 5 8 3 6 9", "9 6 3 8 5 2 7 4 1"),
+    ],
+)
+def test_extxyz_frame_reader_reads_special_matrices_in_the_units_order(
+    units, virial, stress
+):
     reader = frame_reader.ExtXYZFrameReader()
     frame_string = (
         '1\n'
         'Properties=species:S:1:pos:R:3 '
-        'virial="1 4 7 2 5 8 3 6 9" '
-        'stress="9 6 3 8 5 2 7 4 1"\n'
+        f'virial="{virial}" stress="{stress}"{units}\n'
         'H 0 0 0'
     )
 

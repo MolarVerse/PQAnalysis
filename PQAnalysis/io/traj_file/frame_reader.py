@@ -14,6 +14,7 @@ from PQAnalysis.atomic_system import AtomicSystem
 from PQAnalysis.core import Atom, Cell, ElementNotFoundError
 from PQAnalysis.types import Np2DNumberArray, Np1DNumberArray
 from PQAnalysis.traj import TrajectoryFormat, MDEngineFormat
+from PQAnalysis.io.formats import ExtXYZProfile
 from PQAnalysis.topology import Topology
 from PQAnalysis.utils.custom_logging import setup_logger
 from PQAnalysis import __package_name__
@@ -462,6 +463,10 @@ class ExtXYZFrameReader(BaseFrameReader):
 
     """
     A frame reader for extended xyz position frames.
+
+    The virial and stress are read row by row, as PQ writes them, unless
+    the frame has ``units=ase``: then they are read in Fortran order, as
+    ASE writes them.
     """
 
     logger = logging.getLogger(__package_name__).getChild(__qualname__)
@@ -809,15 +814,20 @@ class ExtXYZFrameReader(BaseFrameReader):
         key: str,
     ) -> np.ndarray | None:
         """
-        Reads a 3x3 matrix metadata value if present.
+        Reads a 3x3 matrix metadata value if present, in Fortran order
+        for ``units=ase`` and else row by row.
         """
         if key not in metadata:
             return None
 
+        order = "C"
+        if metadata.get("units", "").lower() == ExtXYZProfile.ASE.value:
+            order = "F"
+
         try:
             return np.array(
                 [float(value) for value in metadata[key].split()]
-            ).reshape((3, 3), order="F")
+            ).reshape((3, 3), order=order)
         except ValueError:
             self.logger.error(
                 f"Invalid {key} metadata in extended xyz frame.",
