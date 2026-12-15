@@ -4,7 +4,7 @@ import pytest
 from PQAnalysis.cli.traj2extxyz import traj2extxyz
 from PQAnalysis.exceptions import PQFileNotFoundError, PQValueError
 from PQAnalysis.io import TrajectoryReader, read_trajectory
-from PQAnalysis.traj import TrajectoryFormat
+from PQAnalysis.traj import TrajectoryFormat, TrajectoryFormatError
 from PQAnalysis.utils.units import eV, kcal_per_mol
 
 from ..conftest import assert_logging_with_exception
@@ -209,3 +209,16 @@ def test_match_extension():
     assert TrajectoryFormat.match_extension("a.traj.zarr/") is TrajectoryFormat.ZARR
     assert TrajectoryFormat.match_extension("a.h5") is TrajectoryFormat.H5MD
     assert TrajectoryFormat.match_extension("a.xyz") is None
+
+
+def test_infer_format_from_unknown_extension(caplog):
+    assert_logging_with_exception(
+        caplog,
+        "TrajectoryFormat",
+        "ERROR",
+        "Could not infer the trajectory format from the file "
+        "extension of the file a.unknown.",
+        TrajectoryFormatError,
+        TrajectoryFormat.infer_format_from_extension,
+        "a.unknown",
+    )
