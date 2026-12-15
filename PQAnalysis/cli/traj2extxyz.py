@@ -13,7 +13,8 @@ from ._argument_parser import _ArgumentParser
 from ._cli_base import CLIBase
 
 __outputdoc__ = """
-Converts PQ xyz trajectory files to extended xyz format.
+Converts PQ trajectory files (xyz, extended xyz, H5MD, Zarr or ASE) to
+extended xyz format.
 """
 
 __epilog__ = "\n"
@@ -61,8 +62,9 @@ class Traj2ExtXYZCLI(CLIBase):
             type=str,
             nargs='+',
             help=(
-                'The trajectory file(s) to be converted: PQ xyz files or '
-                'PQ extended xyz files (units=pq).'
+                'The trajectory file(s) to be converted: PQ xyz files, '
+                'PQ extended xyz files (units=pq), H5MD (.h5md, .h5), '
+                'Zarr (.zarr) or ASE (.traj) trajectories.'
             )
         )
 

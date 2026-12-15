@@ -2,7 +2,9 @@
 A module containing API functions to convert between different file formats.
 """
 
+import codecs
 import logging
+import os
 import shlex
 
 import numpy as np
@@ -11,7 +13,7 @@ from beartype.typing import List
 
 from PQAnalysis.core import Atoms, Cell, Residue, Residues
 from PQAnalysis.topology import Topology
-from PQAnalysis.traj import MDEngineFormat, Trajectory
+from PQAnalysis.traj import MDEngineFormat, Trajectory, TrajectoryFormat
 from PQAnalysis.io.formats import ExtXYZProfile, FileWritingMode
 from PQAnalysis.type_checking import runtime_type_checking
 from PQAnalysis.exceptions import PQValueError
@@ -42,6 +44,14 @@ from .traj_file.api import write_trajectory
 
 logger = logging.getLogger(__package_name__).getChild("io.conversion_api")
 logger = setup_logger(logger)
+
+# traj2extxyz input formats read by the file readers of TrajectoryReader
+_FILE_READER_FORMATS = (
+    TrajectoryFormat.H5MD,
+    TrajectoryFormat.ZARR,
+    TrajectoryFormat.ASE,
+)
+
 
 @runtime_type_checking
 def gen2xyz(
@@ -396,11 +406,15 @@ def traj2extxyz(  # pylint: disable=too-many-arguments,too-many-positional-argum
     test_ratio: PositiveReal = 0.0,
 ) -> None:
     """
-    Converts one or more PQ xyz or PQ extended xyz trajectory files to
-    extended xyz format and prints it to stdout or writes it to a file.
+    Converts one or more PQ trajectory files to extended xyz format and
+    prints it to stdout or writes it to a file.
 
-    Extended xyz input must be in PQ units (``units=pq``, as PQ writes it);
-    a file without units key is read as PQ units with a warning.
+    The input files can be PQ xyz, PQ extended xyz, H5MD (``.h5md``,
+    ``.h5``), Zarr (``.zarr``) or ASE (``.traj``) trajectories. Energies,
+    virials, forces, velocities and charges are converted if the input
+    has them; H5MD, Zarr and ASE trajectories have no virial. Extended xyz
+    input must be in PQ units (``units=pq``, as PQ writes it); a file
+    without units key is read as PQ units with a warning.
 
     Parameters
     ----------
@@ -427,7 +441,8 @@ def traj2extxyz(  # pylint: disable=too-many-arguments,too-many-positional-argum
     Raises
     ------
     PQValueError
-        If test_ratio is larger than 1, or is set without an output file.
+        If test_ratio is larger than 1, or is set without an output file,
+        or if an input file is not in a supported format.
     """
 
     if test_ratio > 1.0 or (test_ratio > 0.0 and output is None):
@@ -447,15 +462,10 @@ def traj2extxyz(  # pylint: disable=too-many-arguments,too-many-positional-argum
     frames = []
 
     for filename in trajectory_files:
-        is_extxyz, units = _read_extxyz_units(filename)
-
-        if is_extxyz:
-            _check_extxyz_units(filename, units)
-
         reader = TrajectoryReader(
             filename,
             md_format=md_format,
-            traj_format="extxyz" if is_extxyz else "xyz",
+            traj_format=_read_input_format(filename),
         )
         trajectory = reader.read()
 
@@ -504,6 +514,84 @@ def _split_test_frames(frames: list, test_ratio: float) -> tuple[list, list]:
         [frame for frame, test in zip(frames, is_test) if not test],
         [frame for frame, test in zip(frames, is_test) if test],
     )
+
+
+def _read_input_format(filename: str) -> TrajectoryFormat:
+    """
+    Detects the format of a traj2extxyz input file. H5MD, Zarr and ASE
+    trajectories are detected by their extension like
+    :py:class:`~PQAnalysis.io.traj_file.trajectory_reader.TrajectoryReader`
+    does, text files as extended xyz or else PQ xyz.
+
+    Parameters
+    ----------
+    filename : str
+        The trajectory file.
+
+    Returns
+    -------
+    TrajectoryFormat
+        The format to read the file with.
+
+    Raises
+    ------
+    PQValueError
+        If the file is neither a PQ xyz, extended xyz, H5MD, Zarr nor ASE
+        trajectory, or is an extended xyz file in other than PQ units.
+    """
+    traj_format = TrajectoryFormat.match_extension(filename)
+
+    if traj_format in _FILE_READER_FORMATS or not os.path.exists(filename):
+        return traj_format or TrajectoryFormat.XYZ
+
+    if traj_format is not None or not _is_text_file(filename):
+        logger.error(
+            (
+                f"{filename} cannot be converted. traj2extxyz reads PQ xyz, "
+                "extended xyz, H5MD (.h5md, .h5), Zarr (.zarr) and ASE "
+                "(.traj) trajectories."
+            ),
+            exception=PQValueError
+        )
+
+    is_extxyz, units = _read_extxyz_units(filename)
+
+    if not is_extxyz:
+        return TrajectoryFormat.XYZ
+
+    _check_extxyz_units(filename, units)
+
+    return TrajectoryFormat.EXTXYZ
+
+
+def _is_text_file(filename: str) -> bool:
+    """
+    Checks whether a file is a text file and not a directory or a binary
+    file, from its first kilobyte.
+
+    Parameters
+    ----------
+    filename : str
+        The file.
+
+    Returns
+    -------
+    bool
+        Whether the file is a UTF-8 text file.
+    """
+    if os.path.isdir(filename):
+        return False
+
+    with open(filename, "rb") as file:
+        start = file.read(1024)
+
+    try:
+        # final=False accepts a character cut at the end of the kilobyte
+        codecs.getincrementaldecoder("utf-8")().decode(start, final=False)
+    except UnicodeDecodeError:
+        return False
+
+    return b"\0" not in start
 
 
 def _read_extxyz_units(filename: str) -> tuple[bool, str | None]:
