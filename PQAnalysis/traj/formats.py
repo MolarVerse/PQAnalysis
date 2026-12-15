@@ -114,6 +114,34 @@ class TrajectoryFormat(BaseEnumFormat):
 
             return cls.XYZ
 
+        traj_format = cls.match_extension(file_path)
+        if traj_format is not None:
+            return traj_format
+
+        logger.error(
+            (
+            "Could not infer the trajectory format from the file "
+            f"extension of the file {file_path}."
+            ),
+            exception=TrajectoryFormatError
+        )
+
+    @classmethod
+    def match_extension(cls, file_path: str) -> "TrajectoryFormat | None":
+        """
+        Match the file extension of the vel, force, charge, H5MD, ASE and
+        Zarr formats.
+
+        Parameters
+        ----------
+        file_path : str
+            The file path to match.
+
+        Returns
+        -------
+        TrajectoryFormat | None
+            The matching trajectory format, None if no format matches.
+        """
         for traj_format, extensions in (
             (cls.VEL, (".vel", ".velocs")),
             (cls.FORCE, (".force", ".forces", ".frc")),
@@ -125,13 +153,7 @@ class TrajectoryFormat(BaseEnumFormat):
             if file_path.rstrip("/\\").endswith(extensions):
                 return traj_format
 
-        logger.error(
-            (
-            "Could not infer the trajectory format from the file "
-            f"extension of the file {file_path}."
-            ),
-            exception=TrajectoryFormatError
-        )
+        return None
 
     @staticmethod
     def _is_extxyz_file(file_path: str) -> bool:

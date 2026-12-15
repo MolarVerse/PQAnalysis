@@ -73,6 +73,13 @@ Output and conversion
 Native, CSV, TSV and PQAnalysis-generated XVG tables are mutually convertible
 with ``pqanalysis convert``; see :ref:`analysisOutputFiles`.
 
+``traj2extxyz`` converts PQ xyz, PQ extended xyz, H5MD, Zarr and ASE
+trajectories to extended xyz with the ``ase``, ``nep`` or ``pq`` profile.
+It carries the energy, forces, velocities and charges of every input format;
+the virial only comes from extended xyz input, as the H5MD, Zarr and ASE
+files of PQ do not store it. Other inputs, for example velocity files, are
+an error.
+
 .. toctree::
    :hidden:
    :maxdepth: 1
