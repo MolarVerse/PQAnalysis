@@ -1,0 +1,1 @@
+- Read extended xyz trajectories much faster: 150 frames of 6000 atoms take TBD s instead of about 40 s.

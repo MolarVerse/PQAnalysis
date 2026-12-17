@@ -322,6 +322,74 @@ def test_extxyz_frame_reader_preserves_qmcfc_handling():
     assert np.allclose(frame.charges, [-0.1])
 
 
+def test_extxyz_frame_reader_reuses_topology_for_same_species():
+    reader = frame_reader.ExtXYZFrameReader()
+    header = '2\nProperties=species:S:1:pos:R:3\n'
+
+    first = reader.read(header + 'H 0 0 0\nO 1 1 1')
+    second = reader.read(header + 'H 2 2 2\nO 3 3 3')
+    third = reader.read(header + 'O 2 2 2\nH 3 3 3')
+
+    assert second.topology is first.topology
+    assert third.topology is not first.topology
+    assert third.atoms == [Atom("o"), Atom("h")]
+    assert np.array_equal(second.pos, [[2.0, 2.0, 2.0], [3.0, 3.0, 3.0]])
+
+
+def test_extxyz_frame_reader_keeps_given_topology_out_of_cache():
+    reader = frame_reader.ExtXYZFrameReader()
+    frame_string = '1\nProperties=species:S:1:pos:R:3\nH 0 0 0'
+    topology = Topology(atoms=[Atom("h")])
+
+    frame = reader.read(frame_string, topology=topology)
+    assert frame.topology is topology
+
+    frame = reader.read(frame_string)
+
+    assert frame.topology is not topology
+    assert frame.atoms == [Atom("h")]
+
+
+def test_extxyz_frame_reader_ignores_columns_beyond_properties():
+    reader = frame_reader.ExtXYZFrameReader()
+    frame_string = (
+        '2\n'
+        'Properties=pos:R:3:species:S:1:vel:R:3\n'
+        '0 1 2 H 0.1 0.2 0.3\n'
+        '3 4 5 O 0.4 0.5 0.6 extra tokens'
+    )
+
+    frame = reader.read(frame_string)
+
+    assert frame.atoms == [Atom("h"), Atom("o")]
+    assert np.array_equal(frame.pos, [[0.0, 1.0, 2.0], [3.0, 4.0, 5.0]])
+    assert np.array_equal(frame.vel, [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]])
+
+
+def test_extxyz_frame_reader_parses_values_like_float():
+    rng = np.random.default_rng(393)
+    values = rng.normal(scale=1e3, size=(50, 7))
+    tokens = [
+        [repr(value) for value in row[:3]]
+        + [f"{value:.17e}" for value in row[3:6]]
+        + [f"{row[6]:.6f}"]
+        for row in values
+    ]
+    frame_string = (
+        '50\nProperties=species:S:1:pos:R:3:forces:R:3:charge:R:1\n'
+        + '\n'.join('H ' + ' '.join(row) for row in tokens)
+    )
+
+    frame = frame_reader.ExtXYZFrameReader().read(frame_string)
+    expected = np.array([[float(token) for token in row] for row in tokens])
+
+    assert frame.pos.dtype == np.float64
+    assert frame.charges.shape == (50,)
+    assert np.array_equal(frame.pos, expected[:, :3])
+    assert np.array_equal(frame.forces, expected[:, 3:6])
+    assert np.array_equal(frame.charges, expected[:, 6])
+
+
 def test_extxyz_frame_reader_rejects_invalid_format():
     reader = frame_reader.ExtXYZFrameReader()
 

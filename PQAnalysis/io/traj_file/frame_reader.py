@@ -472,6 +472,19 @@ class ExtXYZFrameReader(BaseFrameReader):
     logger = logging.getLogger(__package_name__).getChild(__qualname__)
     logger = setup_logger(logger)
 
+    def __init__(
+        self, md_format: MDEngineFormat | str = MDEngineFormat.PQ
+    ) -> None:
+        """
+        Parameters
+        ----------
+        md_format : MDEngineFormat | str, optional
+            The format of the MD engine. Default is "PQ".
+        """
+        super().__init__(md_format)
+        self._cached_atoms = None
+        self._cached_topology = None
+
     def read(
         self,
         frame_string: str,
@@ -496,7 +509,7 @@ class ExtXYZFrameReader(BaseFrameReader):
         values, atoms = self._read_property_values(lines, n_atoms, properties)
         values, atoms = self._check_qmcfc_properties(values, atoms)
 
-        topology = self._get_topology(atoms, self.topology)
+        topology = self._get_cached_topology(atoms, self.topology)
 
         return AtomicSystem(
             topology=topology,
@@ -515,6 +528,24 @@ class ExtXYZFrameReader(BaseFrameReader):
         Reads the cell from the comment line of an extended xyz frame.
         """
         return self._read_cell(self._read_metadata(comment_line))
+
+    def _get_cached_topology(
+        self,
+        atoms: list[str],
+        topology: Topology | None,
+    ) -> Topology:
+        """
+        Returns the given topology, or the one built for the last frame
+        when the species are the same.
+        """
+        if topology is not None:
+            return topology
+
+        if atoms != self._cached_atoms:
+            self._cached_topology = self._get_topology(atoms, None)
+            self._cached_atoms = atoms
+
+        return self._cached_topology
 
     def _read_atom_count(  # pylint: disable=inconsistent-return-statements
         self,
@@ -614,11 +645,6 @@ class ExtXYZFrameReader(BaseFrameReader):
         """
         Reads atom and numeric property values from frame lines.
         """
-        atoms = []
-        values = {
-            "pos": np.zeros((n_atoms, 3)),
-        }
-
         optional_properties = {
             "vel": ("vel", 3),
             "velocity": ("vel", 3),
@@ -628,45 +654,53 @@ class ExtXYZFrameReader(BaseFrameReader):
             "charges": ("charges", 1),
         }
 
-        for extxyz_name, (property_name, column_count) in optional_properties.items():
+        for extxyz_name, (_, column_count) in optional_properties.items():
+            if (
+                extxyz_name in properties
+                and properties[extxyz_name][1] != column_count
+            ):
+                self._raise_invalid_properties()
+
+        table = self._read_atom_table(lines, n_atoms, properties)
+
+        atoms = table[:, properties["species"][0]].tolist()
+        values = {
+            "pos": self._read_numeric_property(table, properties["pos"]),
+        }
+
+        for extxyz_name, (property_name, _) in optional_properties.items():
             if extxyz_name in properties:
-                if properties[extxyz_name][1] != column_count:
-                    self._raise_invalid_properties()
-
-                values[property_name] = self._empty_property_array(
-                    n_atoms,
-                    column_count,
+                values[property_name] = self._read_numeric_property(
+                    table,
+                    properties[extxyz_name],
                 )
-
-        for i in range(n_atoms):
-            try:
-                line_values = lines[2 + i].split()
-            except IndexError:
-                self.logger.error(
-                    "Invalid atom line in extended xyz frame.",
-                    exception=FrameReaderError
-                )
-
-            if len(line_values) < self._properties_column_count(properties):
-                self.logger.error(
-                    "Invalid atom line in extended xyz frame.",
-                    exception=FrameReaderError
-                )
-
-            atoms.append(line_values[properties["species"][0]])
-            values["pos"][i] = self._read_numeric_property(
-                line_values,
-                properties["pos"],
-            )
-
-            for extxyz_name, (property_name, _) in optional_properties.items():
-                if extxyz_name in properties:
-                    values[property_name][i] = self._read_numeric_property(
-                        line_values,
-                        properties[extxyz_name],
-                    )
 
         return values, atoms
+
+    def _read_atom_table(
+        self,
+        lines: list[str],
+        n_atoms: int,
+        properties: dict[str, tuple[int, int]],
+    ) -> np.ndarray:
+        """
+        Splits the atom lines into a string array with one row per atom
+        and the columns described by Properties.
+        """
+        n_columns = self._properties_column_count(properties)
+        rows = [line.split() for line in lines[2:2 + n_atoms]]
+        lengths = [len(row) for row in rows]
+
+        if len(rows) < n_atoms or min(lengths, default=n_columns) < n_columns:
+            self.logger.error(
+                "Invalid atom line in extended xyz frame.",
+                exception=FrameReaderError
+            )
+
+        if max(lengths, default=n_columns) > n_columns:
+            rows = [row[:n_columns] for row in rows]
+
+        return np.array(rows, dtype=str).reshape((len(rows), n_columns))
 
     def _check_qmcfc_properties(
         self,
@@ -702,43 +736,27 @@ class ExtXYZFrameReader(BaseFrameReader):
             for column_index, column_count in properties.values()
         )
 
-    def _empty_property_array(
+    def _read_numeric_property(  # pylint: disable=inconsistent-return-statements
         self,
-        n_atoms: int,
-        column_count: int,
+        table: np.ndarray,
+        property_columns: tuple[int, int],
     ) -> np.ndarray:
         """
-        Creates an empty property array.
-        """
-        if column_count == 1:
-            return np.zeros(n_atoms)
-
-        return np.zeros((n_atoms, column_count))
-
-    def _read_numeric_property(
-        self,
-        line_values: list[str],
-        property_columns: tuple[int, int],
-    ) -> float | list[float]:
-        """
-        Reads a numeric property from atom line values.
+        Reads a numeric property from the atom table, 1D for one column.
         """
         column_index, column_count = property_columns
+        if column_count == 1:
+            columns = table[:, column_index]
+        else:
+            columns = table[:, column_index:column_index + column_count]
+
         try:
-            values = [
-                float(value)
-                for value in line_values[column_index:column_index + column_count]
-            ]
+            return np.ascontiguousarray(columns.astype(np.float64))
         except ValueError:
             self.logger.error(
                 "Invalid numeric value in extended xyz frame.",
                 exception=FrameReaderError
             )
-
-        if column_count == 1:
-            return values[0]
-
-        return values
 
     def _read_cell(self, metadata: dict[str, str]) -> Cell:
         """
