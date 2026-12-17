@@ -78,7 +78,10 @@ trajectories to extended xyz with the ``ase``, ``nep`` or ``pq`` profile.
 It carries the energy, forces, velocities and charges of every input format;
 the virial only comes from extended xyz input, as the H5MD, Zarr and ASE
 files of PQ do not store it. Other inputs, for example velocity files, are
-an error.
+an error. Velocities are written in Angstrom s\ :sup:`-1` for ``pq``, in
+Angstrom fs\ :sup:`-1` for ``nep`` (the unit of GPUMD's ``model.xyz``) and
+in Angstrom per ASE time unit for ``ase``, so ``atoms.arrays["vel"]`` of
+``ase.io.read`` is in ASE units.
 
 .. toctree::
    :hidden:
