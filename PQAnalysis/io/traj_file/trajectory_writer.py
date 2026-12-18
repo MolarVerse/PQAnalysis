@@ -13,7 +13,7 @@ from PQAnalysis.core import Cell, Atom
 from PQAnalysis.types import Np2DNumberArray, Np1DNumberArray
 from PQAnalysis.atomic_system import AtomicSystem
 from PQAnalysis.type_checking import runtime_type_checking, runtime_type_checking_setter
-from PQAnalysis.utils.units import eV, kcal_per_mol
+from PQAnalysis.utils.units import eV, eV_in_J, kcal_per_mol
 
 from .exceptions import TrajectoryWriterError
 
@@ -30,15 +30,12 @@ _ASE_SPECIES = {
 #: The unified atomic mass unit in kg (CODATA 2018)
 _AMU_IN_KG = 1.66053906660e-27
 
-#: The electronvolt in J (exact since the 2019 SI)
-_EV_IN_J = 1.602176634e-19
-
 #: Factors from PQ velocities in Angstrom/s to the extended xyz profiles:
 #: Angstrom/fs for GPUMD and Angstrom per ASE time unit,
 #: Angstrom * sqrt(amu/eV), for ASE
 _EXTXYZ_VELOCITY_FACTORS = {
     ExtXYZProfile.PQ.value: 1.0,
-    ExtXYZProfile.ASE.value: 1.0e-10 * np.sqrt(_AMU_IN_KG / _EV_IN_J),
+    ExtXYZProfile.ASE.value: 1.0e-10 * np.sqrt(_AMU_IN_KG / eV_in_J),
     ExtXYZProfile.NEP.value: 1.0e-15,
 }
 

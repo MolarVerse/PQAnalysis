@@ -12,7 +12,9 @@ J = 1.0
 J_per_mol = J * mol  # pylint: disable=invalid-name
 cal = J / 4.184  # pylint: disable=invalid-name
 kcal = cal / 1000.0  # pylint: disable=invalid-name
-eV = 6.241506363094e18 * J  # pylint: disable=invalid-name
+#: The electronvolt in J (exact since the 2019 SI)
+eV_in_J = 1.602176634e-19  # pylint: disable=invalid-name
+eV = J / eV_in_J  # pylint: disable=invalid-name
 kcal_per_mol = kcal * mol  # pylint: disable=invalid-name
 
 
