@@ -1,1 +1,0 @@
-- `traj2extxyz` converts H5MD (`.h5md`, `.h5`), Zarr (`.zarr`) and ASE (`.traj`) trajectories with every profile and `--test-ratio`, keeping their energies, forces, velocities and charges, instead of stopping with a traceback; other inputs such as velocity files are a clear error (#392).

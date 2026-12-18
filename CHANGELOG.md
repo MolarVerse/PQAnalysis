@@ -12,6 +12,29 @@ implementation changes are documented in
 ## Next Release
 
 <!-- insertion marker -->
+## [v1.12.0](https://github.com/MolarVerse/PQAnalysis/releases/tag/v1.12.0) - 2026-12-18
+
+### New Features
+
+- `traj2extxyz --test-ratio R` writes a random fraction R of the frames to `<output>_test` and the rest to the output file (#375).
+- Read PQ Zarr trajectories (`traj_format = zarr`, `.zarr` directories) with `TrajectoryReader` and the analyses, with the same frames as the H5MD reader; this needs the optional `zarr` package (`pip install PQAnalysis[zarr]`) (#373).
+
+### Changes
+
+- `build_nep_traj` is removed: use `traj2extxyz --extxyz-profile nep --test-ratio R` on PQ extended xyz output, and join several runs with `cat` first (#375).
+
+### Bug Fixes
+
+- The `ase` and `nep` extxyz profiles convert energies and forces with the exact electronvolt (1.602176634e-19 J); the old value was 4.4e-7 off (#400).
+- `traj2extxyz` now converts velocities for the `ase` and `nep` profiles: Angstrom per ASE time unit for `ase` and Angstrom/fs for `nep`, instead of PQ's Angstrom/s (a factor of about 1e-14 and 1e-15).
+- The `nep` and `ase` extxyz profiles write the stress with the opposite sign of PQ, as GPUMD and ASE expect; GPUMD rejected frames that had both virial and stress (#375).
+- PQ extended xyz files (`units=pq`) are read with the virial row by row, as PQ writes it, so `frame.virial` equals the `.vir` tensor instead of its transpose; `traj2extxyz` no longer swaps the off-diagonal virial components in the `nep` and `ase` profiles (#395).
+- `traj2extxyz` converts H5MD (`.h5md`, `.h5`), Zarr (`.zarr`) and ASE (`.traj`) trajectories with every profile and `--test-ratio`, keeping their energies, forces, velocities and charges, instead of stopping with a traceback; other inputs such as velocity files are a clear error (#392).
+
+### Performance
+
+- Read extended xyz trajectories about 4 times faster, for example 150 frames of 6000 atoms in about 3.5 s instead of 17 s.
+
 ## [v1.11.0](https://github.com/MolarVerse/PQAnalysis/releases/tag/v1.11.0) - 2026-12-06
 
 ### Bug Fixes

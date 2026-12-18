@@ -1,1 +1,0 @@
-- `traj2extxyz` picks the input format with the new `TrajectoryFormat.match_extension` and reads H5MD, Zarr and ASE files through the `TrajectoryReader` file readers; text detection only runs on UTF-8 text files (#392).

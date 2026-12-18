@@ -1,1 +1,0 @@
-- Parse the extended xyz atom block with numpy in one pass, reuse the topology of the last frame while the species stay the same, and add an extended xyz reader benchmark.

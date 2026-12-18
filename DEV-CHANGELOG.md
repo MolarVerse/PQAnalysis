@@ -8,6 +8,34 @@ in `CHANGELOG.md`.
 ## Next Release
 
 <!-- insertion marker -->
+## [v1.12.0](https://github.com/MolarVerse/PQAnalysis/releases/tag/v1.12.0) - 2026-12-18
+
+### Enhancements
+
+- Add `TrajectoryFormat.ZARR` and `ZarrTrajReader`, an `H5MDReader` subclass with a zarr backend that reads one shard or chunk of frames at a time; `BaseReader` accepts Zarr store directories, and `zarr>=3` is the `zarr` extra and part of the `test` extra (#373).
+
+### Bug Fixes
+
+- `PQAnalysis.utils.units` defines `eV_in_J` as the exact SI value and derives `eV` from it; the extxyz writer uses it instead of its own copy (#400).
+- Convert extended xyz velocities with one factor per profile and convert velocities and forces once per frame instead of once per atom.
+- `ExtXYZFrameReader` reads `virial` and `stress` in C order unless `units=ase`; the extxyz writer flattens them in Fortran order only for the `ase` profile, matching `ase.io.extxyz` (#395).
+- `traj2extxyz` picks the input format with the new `TrajectoryFormat.match_extension` and reads H5MD, Zarr and ASE files through the `TrajectoryReader` file readers; text detection only runs on UTF-8 text files (#392).
+
+### Performance
+
+- Parse the extended xyz atom block with numpy in one pass, reuse the topology of the last frame while the species stay the same, and add an extended xyz reader benchmark.
+
+### CI
+
+- The `Merge main back into dev` workflow now merges with its own merge commit and merges its pull request itself when it only changes changelog files; other changes stay open for review.
+- Resolve the concept record before listing Zenodo versions, use pages of 25 and retry slow GETs.
+- Request the InvenioRDM JSON format from Zenodo; the legacy format made saving the new version fail.
+
+### Internal
+
+- Add the train/test split as `_split_test_frames` in `io/conversion_api.py`, with the same frame pick as the old NEP writer (#375).
+- Remove `PQAnalysis.io.nep`, the `build_nep_traj` CLI and their tests (#375).
+
 ## [v1.11.0](https://github.com/MolarVerse/PQAnalysis/releases/tag/v1.11.0) - 2026-12-06
 
 ### CI

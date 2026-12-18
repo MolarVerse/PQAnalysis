@@ -1,1 +1,0 @@
-- Convert extended xyz velocities with one factor per profile and convert velocities and forces once per frame instead of once per atom.
