@@ -1,0 +1,1 @@
+- `PQAnalysis.utils.units` defines `eV_in_J` as the exact SI value and derives `eV` from it; the extxyz writer uses it instead of its own copy (#400).
