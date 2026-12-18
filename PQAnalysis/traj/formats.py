@@ -47,6 +47,9 @@ class TrajectoryFormat(BaseEnumFormat):
     #: The ASE trajectory format (binary .traj files, needs ase).
     ASE = "ASE"
 
+    #: The Zarr trajectory format (.zarr stores in H5MD layout, needs zarr).
+    ZARR = "ZARR"
+
     @classmethod
     def _missing_(cls, values: Any) -> Any:  # pylint: disable=arguments-differ
         """
@@ -111,15 +114,9 @@ class TrajectoryFormat(BaseEnumFormat):
 
             return cls.XYZ
 
-        for traj_format, extensions in (
-            (cls.VEL, (".vel", ".velocs")),
-            (cls.FORCE, (".force", ".forces", ".frc")),
-            (cls.CHARGE, (".charge", ".chrg")),
-            (cls.H5MD, (".h5md", ".h5")),
-            (cls.ASE, (".traj", )),
-        ):
-            if file_path.endswith(extensions):
-                return traj_format
+        traj_format = cls.match_extension(file_path)
+        if traj_format is not None:
+            return traj_format
 
         logger.error(
             (
@@ -128,6 +125,35 @@ class TrajectoryFormat(BaseEnumFormat):
             ),
             exception=TrajectoryFormatError
         )
+
+    @classmethod
+    def match_extension(cls, file_path: str) -> "TrajectoryFormat | None":
+        """
+        Match the file extension of the vel, force, charge, H5MD, ASE and
+        Zarr formats.
+
+        Parameters
+        ----------
+        file_path : str
+            The file path to match.
+
+        Returns
+        -------
+        TrajectoryFormat | None
+            The matching trajectory format, None if no format matches.
+        """
+        for traj_format, extensions in (
+            (cls.VEL, (".vel", ".velocs")),
+            (cls.FORCE, (".force", ".forces", ".frc")),
+            (cls.CHARGE, (".charge", ".chrg")),
+            (cls.H5MD, (".h5md", ".h5")),
+            (cls.ASE, (".traj", )),
+            (cls.ZARR, (".zarr", )),
+        ):
+            if file_path.rstrip("/\\").endswith(extensions):
+                return traj_format
+
+        return None
 
     @staticmethod
     def _is_extxyz_file(file_path: str) -> bool:

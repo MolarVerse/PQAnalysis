@@ -259,15 +259,20 @@ class ExtXYZProfile(BaseEnumFormat):
 
     """
     An enumeration of supported extended xyz unit conventions.
+
+    The ``virial`` and ``stress`` are written row by row (``xx xy xz yx
+    ...``) for PQ and NEP and in Fortran order for ASE, so that each
+    target reads back the same tensor.
     """
 
-    #: ASE/libAtoms-compatible units: eV, eV/Angstrom, eV/Angstrom^3.
+    #: ASE/libAtoms-compatible units: eV, eV/Angstrom, eV/Angstrom^3 and
+    #: velocities in Angstrom per ASE time unit.
     ASE = "ase"
 
     #: PQ native units: kcal/mol, kcal/(mol Angstrom), kcal/(mol Angstrom^3).
     PQ = "pq"
 
-    #: GPUMD NEP training data convention.
+    #: GPUMD NEP training data convention, velocities in Angstrom/fs.
     NEP = "nep"
 
     @classmethod

@@ -1,6 +1,6 @@
 """
-End-to-end tests of build_spectrum, build_nep_traj and continue_input through
-the real command line.
+End-to-end tests of build_spectrum and continue_input through the real
+command line.
 
 The expected numbers are computed in the tests with plain NumPy from the
 documented formulas and from the input files:
@@ -9,8 +9,6 @@ documented formulas and from the input files:
   Lorentzian ``sum_k I_k gamma^2 / ((g - nu_k)^2 + gamma^2)`` with
   ``gamma^2 = ln(2) / alpha``, ``alpha = 4 ln(2) / fwhm^2`` for the full width
   at half maximum.
-* build_nep_traj: energies and forces in eV and eV/A from kcal/mol, the
-  lattice from the cell and the split of the frames into the files.
 * continue_input: the next input file differs from the previous one only in
   the file names, whose counters are incremented.
 """
@@ -27,9 +25,6 @@ from PQAnalysis.cli.main import main as pqanalysis_main
 from PQAnalysis.io.exceptions import FileWritingModeError
 
 pytestmark = pytest.mark.integration
-
-#: kcal/mol in eV: 4184 J per kcal, divided by Avogadro and the elementary charge
-EV_PER_KCAL_PER_MOL = 4184.0 / (6.02214076e23 * 1.602176634e-19)
 
 
 def run_cli(monkeypatch, *arguments):
@@ -184,150 +179,6 @@ def test_the_spectrum_of_the_vibrations_of_water(
     # the bending band of water near 1500 cm^-1
     region = table[(table[:, 0] > 1400) & (table[:, 0] < 1600)]
     assert region[:, 0][region[:, 1].argmax()] == pytest.approx(1492.5, abs=2.0)
-
-
-N_FRAMES = 6
-TOLERANCE = {"rtol": 1e-5, "atol": 1e-8}
-
-
-@pytest.fixture(name="nep_data")
-def nep_data_fixture(tmpdir):  # pylint: disable=unused-argument
-    """Six frames of C and H with energies and forces, as PQ writes them."""
-
-    rng = np.random.default_rng(1)
-    positions = rng.uniform(0.0, 5.0, (N_FRAMES, 2, 3))
-    forces = rng.normal(size=(N_FRAMES, 2, 3))
-    energies = -185900.0 - 10.0 * np.arange(1, N_FRAMES + 1)
-
-    def frames(values):
-        return "".join(
-            "2 10.0 10.0 10.0 90.0 90.0 90.0\n#\n"
-            + "".join(
-                f"{name} {x:.6f} {y:.6f} {z:.6f}\n"
-                for name, (x, y, z) in zip("CH", frame)
-            ) for frame in values
-        )
-
-    Path("md.xyz").write_text(frames(positions), encoding="utf-8")
-    Path("md.frc").write_text(frames(forces), encoding="utf-8")
-    Path("md.info").write_text(
-        Path(__file__).parents[2].joinpath(
-            "data", "readEnergyFile", "md-01.info"
-        ).read_text(encoding="utf-8"),
-        encoding="utf-8",
-    )
-    Path("md.instant_en").write_text(
-        "".join(
-            f"{i} 298.0 23000.0 -185898.0 {energy:.1f} 0.0 5.6 0.0 3729.1 "
-            "0.83 1.1e-16 1.0\n" for i, energy in enumerate(energies, 1)
-        ),
-        encoding="utf-8",
-    )
-    # the rounded values of the files
-    return (
-        np.round(positions, 6), np.round(forces, 6), np.round(energies, 1)
-    )
-
-
-def read_nep(filename):
-    """The frames (energy, lattice, species, data columns) of a NEP file."""
-
-    lines = Path(filename).read_text(encoding="utf-8").splitlines()
-    frames, start = [], 0
-    while start < len(lines):
-        n_atoms = int(lines[start])
-        header = lines[start + 1]
-        energy = float(re.search(r"energy=(\S+)", header).group(1))
-        lattice = np.array(
-            re.search(r'lattice="([^"]*)"', header).group(1).split(), dtype=float
-        ).reshape(3, 3)
-        rows = [line.split() for line in lines[start + 2:start + 2 + n_atoms]]
-        frames.append((
-            energy,
-            lattice,
-            [row[0] for row in rows],
-            np.array([[float(v) for v in row[1:]] for row in rows]),
-            header,
-        ))
-        start += 2 + n_atoms
-
-    return frames
-
-
-class TestBuildNepTraj:
-
-    def test_every_frame_with_its_energy(self, nep_data, monkeypatch):
-        positions, _, energies = nep_data
-
-        run_cli(monkeypatch, "build_nep_traj", "md", "-o", "nep.xyz")
-
-        frames = read_nep("nep.xyz")
-
-        assert len(frames) == N_FRAMES
-        for frame, position, energy in zip(frames, positions, energies):
-            assert frame[0] == pytest.approx(energy * EV_PER_KCAL_PER_MOL, rel=1e-5)
-            assert np.allclose(frame[1], np.diag([10.0, 10.0, 10.0]), atol=1e-9)
-            assert frame[2] == ["C", "H"]
-            assert np.allclose(frame[3], position, atol=1e-7)
-            assert "forces" not in frame[4]
-
-    def test_the_forces(self, nep_data, monkeypatch):
-        _, forces, _ = nep_data
-
-        run_cli(monkeypatch, "build_nep_traj", "md", "--use-forces", "-o", "nep.xyz")
-
-        frames = read_nep("nep.xyz")
-
-        assert len(frames) == N_FRAMES
-        for frame, force in zip(frames, forces):
-            assert "forces:R:3" in frame[4]
-            # columns: the positions, then the forces in eV/A
-            assert np.allclose(
-                frame[3][:, 3:6], force * EV_PER_KCAL_PER_MOL, **TOLERANCE
-            )
-
-    def test_the_test_ratio_splits_the_frames(self, nep_data, monkeypatch):
-        _, _, energies = nep_data
-
-        run_cli(
-            monkeypatch, "build_nep_traj", "md", "--test-ratio", "0.5", "-o",
-            "nep.xyz",
-        )
-
-        train = read_nep("nep.xyz_train")
-        test = read_nep("nep.xyz_test")
-        expected = sorted(energies * EV_PER_KCAL_PER_MOL)
-
-        assert len(train) == len(test) == 3
-        # every frame is in exactly one of the files
-        assert sorted(f[0] for f in train + test) == pytest.approx(expected, rel=1e-5)
-
-    def test_the_total_ratios(self, nep_data, monkeypatch):
-        _, _, energies = nep_data
-
-        run_cli(
-            monkeypatch, "build_nep_traj", "md", "--total-ratios", "4:1:1",
-            "-o", "nep.xyz",
-        )
-
-        parts = {
-            name: read_nep(f"nep.xyz_{name}")
-            for name in ("train", "test", "validation")
-        }
-
-        assert {name: len(frames) for name, frames in parts.items()} == {
-            "train": 4, "test": 1, "validation": 1,
-        }
-        every = sorted(f[0] for frames in parts.values() for f in frames)
-        assert every == pytest.approx(
-            sorted(energies * EV_PER_KCAL_PER_MOL), rel=1e-5
-        )
-
-    def test_the_writing_modes(self, nep_data, monkeypatch):
-        run_cli(monkeypatch, "build_nep_traj", "md", "-o", "nep.xyz")
-
-        with pytest.raises(FileWritingModeError):
-            run_cli(monkeypatch, "build_nep_traj", "md", "-o", "nep.xyz")
 
 
 FILE_KEYS = (

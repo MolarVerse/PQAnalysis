@@ -22,9 +22,13 @@ Pre-release checks
 ------------------
 
 1. Merge ``main`` into ``dev`` when ``main`` has commits that ``dev`` lacks.
-   After a release the *Merge main back into dev* workflow opens this pull
-   request (branch ``merge/main-into-dev``) on every push to ``main``; merge it
-   with a merge commit, not a squash. If ``main`` cannot be merged without
+   After a release the *Merge main back into dev* workflow does this on every
+   push to ``main``: it merges ``main`` into the branch ``merge/main-into-dev``
+   (always with its own merge commit), opens the pull request and merges it
+   with a merge commit when it only changes ``CHANGELOG.md``,
+   ``DEV-CHANGELOG.md`` and ``changes/``. A pull request with any other change
+   (for example a fix committed to ``main``) stays open: review it and merge
+   it with a merge commit, not a squash. If ``main`` cannot be merged without
    conflicts the workflow fails and the merge has to be done by hand.
 2. Run the *Create Release PR* workflow with the intended ``vX.Y.Z`` version.
    It creates ``release/vX.Y.Z`` from ``dev``, moves the changelog fragments

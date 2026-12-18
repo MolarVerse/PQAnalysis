@@ -43,6 +43,11 @@ converted to the PQ units, for example forces from eV Angstrom\ :sup:`-1` to
 kcal mol\ :sup:`-1` Angstrom\ :sup:`-1`. Atoms are named by their element
 symbol.
 
+PQ Zarr trajectories (``traj_format = zarr``, directories ending in
+``.zarr``) use the groups, arrays and units of the PQ H5MD files and are read
+the same way. They need the optional ``zarr`` package:
+``pip install PQAnalysis[zarr]``.
+
 The Python format definitions are documented by
 :class:`PQAnalysis.traj.formats.MDEngineFormat` and
 :class:`PQAnalysis.traj.formats.TrajectoryFormat`.
@@ -67,6 +72,16 @@ Output and conversion
 
 Native, CSV, TSV and PQAnalysis-generated XVG tables are mutually convertible
 with ``pqanalysis convert``; see :ref:`analysisOutputFiles`.
+
+``traj2extxyz`` converts PQ xyz, PQ extended xyz, H5MD, Zarr and ASE
+trajectories to extended xyz with the ``ase``, ``nep`` or ``pq`` profile.
+It carries the energy, forces, velocities and charges of every input format;
+the virial only comes from extended xyz input, as the H5MD, Zarr and ASE
+files of PQ do not store it. Other inputs, for example velocity files, are
+an error. Velocities are written in Angstrom s\ :sup:`-1` for ``pq``, in
+Angstrom fs\ :sup:`-1` for ``nep`` (the unit of GPUMD's ``model.xyz``) and
+in Angstrom per ASE time unit for ``ase``, so ``atoms.arrays["vel"]`` of
+``ase.io.read`` is in ASE units.
 
 .. toctree::
    :hidden:

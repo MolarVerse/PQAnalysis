@@ -13,7 +13,7 @@ from PQAnalysis.core import Cell, Atom
 from PQAnalysis.types import Np2DNumberArray, Np1DNumberArray
 from PQAnalysis.atomic_system import AtomicSystem
 from PQAnalysis.type_checking import runtime_type_checking, runtime_type_checking_setter
-from PQAnalysis.utils.units import eV, kcal_per_mol
+from PQAnalysis.utils.units import eV, eV_in_J, kcal_per_mol
 
 from .exceptions import TrajectoryWriterError
 
@@ -25,6 +25,18 @@ _ASE_SPECIES = {
     "cav": "X",
     "sup": "X",
     "dum": "X",
+}
+
+#: The unified atomic mass unit in kg (CODATA 2018)
+_AMU_IN_KG = 1.66053906660e-27
+
+#: Factors from PQ velocities in Angstrom/s to the extended xyz profiles:
+#: Angstrom/fs for GPUMD and Angstrom per ASE time unit,
+#: Angstrom * sqrt(amu/eV), for ASE
+_EXTXYZ_VELOCITY_FACTORS = {
+    ExtXYZProfile.PQ.value: 1.0,
+    ExtXYZProfile.ASE.value: 1.0e-10 * np.sqrt(_AMU_IN_KG / eV_in_J),
+    ExtXYZProfile.NEP.value: 1.0e-15,
 }
 
 
@@ -323,6 +335,9 @@ class TrajectoryWriter(BaseWriter):
 
         if frame.has_stress:
             stress = self._convert_extxyz_energy_like(frame.stress)
+            # PQ stress has the sign of the virial, ASE and GPUMD the opposite
+            if self.extxyz_profile != ExtXYZProfile.PQ:
+                stress = -stress
             metadata.append(
                 f'stress="{self._format_extxyz_matrix(stress)}"'
             )
@@ -357,17 +372,25 @@ class TrajectoryWriter(BaseWriter):
         frame : AtomicSystem
             The frame to write.
         """
+        vel = None
+        if frame.has_vel:
+            factor = _EXTXYZ_VELOCITY_FACTORS[self.extxyz_profile.value]
+            vel = frame.vel * factor
+
+        forces = None
+        if frame.has_forces:
+            forces = self._convert_extxyz_energy_like(frame.forces)
+
         for i, atom in enumerate(frame.atoms):
             values = [self._extxyz_atom_label(atom)]
             values.extend(self._format_extxyz_value(value) for value in frame.pos[i])
 
             if frame.has_vel:
                 values.extend(
-                    self._format_extxyz_value(value) for value in frame.vel[i]
+                    self._format_extxyz_value(value) for value in vel[i]
                 )
 
             if frame.has_forces:
-                forces = self._convert_extxyz_energy_like(frame.forces)
                 values.extend(
                     self._format_extxyz_value(value) for value in forces[i]
                 )
@@ -379,9 +402,10 @@ class TrajectoryWriter(BaseWriter):
 
     def _format_extxyz_matrix(self, values: Np2DNumberArray) -> str:
         """
-        Formats a 3x3 extended xyz metadata matrix.
+        Formats a 3x3 extended xyz metadata matrix, in Fortran order for
+        ASE and row by row for PQ and GPUMD.
         """
-        order = "C" if self._is_gpumd_extxyz_profile() else "F"
+        order = "F" if self.extxyz_profile == ExtXYZProfile.ASE else "C"
 
         return " ".join(
             self._format_extxyz_value(value)

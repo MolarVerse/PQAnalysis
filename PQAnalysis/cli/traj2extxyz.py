@@ -13,7 +13,8 @@ from ._argument_parser import _ArgumentParser
 from ._cli_base import CLIBase
 
 __outputdoc__ = """
-Converts PQ xyz trajectory files to extended xyz format.
+Converts PQ trajectory files (xyz, extended xyz, H5MD, Zarr or ASE) to
+extended xyz format.
 """
 
 __epilog__ = "\n"
@@ -61,8 +62,9 @@ class Traj2ExtXYZCLI(CLIBase):
             type=str,
             nargs='+',
             help=(
-                'The trajectory file(s) to be converted: PQ xyz files or '
-                'PQ extended xyz files (units=pq).'
+                'The trajectory file(s) to be converted: PQ xyz files, '
+                'PQ extended xyz files (units=pq), H5MD (.h5md, .h5), '
+                'Zarr (.zarr) or ASE (.traj) trajectories.'
             )
         )
 
@@ -77,6 +79,16 @@ class Traj2ExtXYZCLI(CLIBase):
                 "The extended xyz unit convention. Use 'ase' for eV-based "
                 "external tooling units, 'nep' for GPUMD NEP training data, "
                 "or 'pq' for native PQ units."
+            ),
+        )
+        parser.add_argument(
+            "--test-ratio",
+            type=float,
+            default=0.0,
+            help=(
+                "Fraction of frames, rounded up, written to <output>_test "
+                "instead of the output file, by default 0 (no split). Frames "
+                "are picked at random; set CONSTANT_SEED to repeat a split."
             ),
         )
 
@@ -96,6 +108,7 @@ class Traj2ExtXYZCLI(CLIBase):
             args.mode,
             args.engine,
             args.extxyz_profile,
+            args.test_ratio,
         )
 
 

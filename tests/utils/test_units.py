@@ -3,6 +3,7 @@ import pytest
 from PQAnalysis.exceptions import PQValueError
 from PQAnalysis.utils import calculate_simulation_time
 from PQAnalysis.utils.units import calculate_simulation_time as calculate_time
+from PQAnalysis.utils.units import eV, eV_in_J
 
 from . import pytestmark  # pylint: disable=unused-import
 
@@ -35,3 +36,8 @@ def test_calculate_simulation_time_raises_for_invalid_input():
     assert str(exception.value) == (
         "Unsupported time unit ns. Supported units are fs and ps."
     )
+
+
+def test_electronvolt_is_exact():
+    assert eV_in_J == 1.602176634e-19
+    assert eV * eV_in_J == pytest.approx(1.0, rel=1e-15)
