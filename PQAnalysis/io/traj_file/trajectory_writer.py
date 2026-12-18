@@ -34,9 +34,9 @@ _AMU_IN_KG = 1.66053906660e-27
 #: Angstrom/fs for GPUMD and Angstrom per ASE time unit,
 #: Angstrom * sqrt(amu/eV), for ASE
 _EXTXYZ_VELOCITY_FACTORS = {
-    ExtXYZProfile.PQ: 1.0,
-    ExtXYZProfile.ASE: 1.0e-10 * np.sqrt(_AMU_IN_KG / (J / eV)),
-    ExtXYZProfile.NEP: 1.0e-15,
+    ExtXYZProfile.PQ.value: 1.0,
+    ExtXYZProfile.ASE.value: 1.0e-10 * np.sqrt(_AMU_IN_KG / (J / eV)),
+    ExtXYZProfile.NEP.value: 1.0e-15,
 }
 
 
@@ -374,7 +374,8 @@ class TrajectoryWriter(BaseWriter):
         """
         vel = None
         if frame.has_vel:
-            vel = frame.vel * _EXTXYZ_VELOCITY_FACTORS[self.extxyz_profile]
+            factor = _EXTXYZ_VELOCITY_FACTORS[self.extxyz_profile.value]
+            vel = frame.vel * factor
 
         forces = None
         if frame.has_forces:
