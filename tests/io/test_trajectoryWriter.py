@@ -184,6 +184,40 @@ def test_write_extxyz_ase_profile_converts_energy_like_units():
 
 
 @pytest.mark.usefixtures("tmpdir")
+def test_write_extxyz_profiles_convert_velocities():
+    from ase.io import read as ase_read
+    from ase.units import fs
+
+    frame = AtomicSystem(
+        atoms=[Atom("o"), Atom("h")],
+        pos=np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 1.0]]),
+        vel=np.array([[1.25e13, -2.5e12, 3.0e13], [-4.0e13, 5.5e13, 6.0e11]]),
+        cell=Cell(10.0, 10.0, 10.0),
+    )
+
+    TrajectoryWriter("run.vel").write(frame, traj_type="vel")
+    vel = read_trajectory("run.vel", traj_format=TrajectoryFormat.VEL)[0].vel
+
+    for profile in ExtXYZProfile:
+        TrajectoryWriter(
+            f"{profile.value}.extxyz", extxyz_profile=profile
+        ).write(frame, traj_type="extxyz")
+
+    ase_frame = ase_read("ase.extxyz", index=0)
+    assert np.allclose(ase_frame.arrays["vel"], vel * 1e-15 / fs, rtol=1e-7)
+
+    with open("nep.extxyz", "r", encoding="utf-8") as file:
+        nep_vel = [line.split()[4:7] for line in file.read().splitlines()[2:]]
+    assert nep_vel[0] == ["0.0125000000", "-0.0025000000", "0.0300000000"]
+    assert np.allclose(np.array(nep_vel, dtype=float), vel * 1e-15)
+
+    pq_frame = read_trajectory(
+        "pq.extxyz", traj_format=TrajectoryFormat.EXTXYZ
+    )[0]
+    assert np.allclose(pq_frame.vel, vel)
+
+
+@pytest.mark.usefixtures("tmpdir")
 def test_write_extxyz_ase_profile_writes_ase_species():
     from ase.io import read as ase_read
 

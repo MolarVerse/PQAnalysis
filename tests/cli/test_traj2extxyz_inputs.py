@@ -76,12 +76,18 @@ def test_eV_profiles(input_file, tmp_path, profile):
     expected = TrajectoryReader(input_file).read()
     converted = read_trajectory(output, traj_format=TrajectoryFormat.EXTXYZ)
     factor = eV / kcal_per_mol
+    velocity_factor = 1e-15
+    if profile == "ase":
+        velocity_factor /= pytest.importorskip("ase.units").fs
 
     with open(output, "r", encoding="utf-8") as file:
         assert f"units={profile}" in file.read().splitlines()[1]
 
     for frame, reference in zip(converted, expected):
         assert np.allclose(frame.pos, reference.pos, atol=1e-9)
+        assert np.allclose(
+            frame.vel, reference.vel * velocity_factor, rtol=1e-7, atol=1e-9
+        )
         assert np.allclose(
             frame.forces, reference.forces * factor, atol=1e-9
         )
@@ -91,6 +97,7 @@ def test_eV_profiles(input_file, tmp_path, profile):
 
 def test_ase_reads_the_output(input_file, tmp_path):
     ase_io = pytest.importorskip("ase.io")
+    ase_units = pytest.importorskip("ase.units")
     output = str(tmp_path / "out.extxyz")
 
     traj2extxyz([input_file], output=output, extxyz_profile="ase")
@@ -107,6 +114,12 @@ def test_ase_reads_the_output(input_file, tmp_path):
         )
         assert np.allclose(
             frame.get_forces(), reference.forces * factor, atol=1e-9
+        )
+        assert np.allclose(
+            frame.arrays["vel"] * ase_units.fs,
+            reference.vel * 1e-15,
+            rtol=1e-7,
+            atol=1e-9,
         )
 
 

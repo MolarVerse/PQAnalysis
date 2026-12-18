@@ -145,13 +145,19 @@ def _write_pq_extxyz(filename: str, units: str | None = "pq") -> None:
             f'pbc="T T T" step=10 energy=-1.5{units_key}',
             file=file,
         )
-        print("H 0.0 0.0 0.0 1.0 2.0 3.0 0.5 0.0 0.0 0.41", file=file)
-        print("O 0.0 0.0 1.0 4.0 5.0 6.0 -0.5 0.0 0.0 -0.82", file=file)
+        print(
+            "H 0.0 0.0 0.0 1.0e13 2.0e13 3.0e13 0.5 0.0 0.0 0.41", file=file
+        )
+        print(
+            "O 0.0 0.0 1.0 4.0e13 5.0e13 6.0e13 -0.5 0.0 0.0 -0.82",
+            file=file,
+        )
 
 
 @pytest.mark.usefixtures("tmpdir")
 def test_traj2extxyz_converts_pq_extxyz_to_ase_units():
     from ase.io import read as ase_read
+    from ase.units import fs
 
     _write_pq_extxyz("run.extxyz")
 
@@ -165,7 +171,11 @@ def test_traj2extxyz_converts_pq_extxyz_to_ase_units():
 
     assert np.isclose(frame.get_potential_energy(), -1.5 * factor)
     assert np.allclose(frame.get_forces()[0], [0.5 * factor, 0.0, 0.0])
-    assert np.allclose(frame.arrays["vel"][1], [4.0, 5.0, 6.0])
+    assert np.allclose(
+        frame.arrays["vel"][1],
+        np.array([4.0e13, 5.0e13, 6.0e13]) * 1e-15 / fs,
+        rtol=1e-7,
+    )
     assert np.allclose(frame.cell.lengths(), [10.0, 11.0, 12.0])
 
 

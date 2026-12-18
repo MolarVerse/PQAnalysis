@@ -27,6 +27,21 @@ _ASE_SPECIES = {
     "dum": "X",
 }
 
+#: The unified atomic mass unit in kg (CODATA 2018)
+_AMU_IN_KG = 1.66053906660e-27
+
+#: The electronvolt in J (exact since the 2019 SI)
+_EV_IN_J = 1.602176634e-19
+
+#: Factors from PQ velocities in Angstrom/s to the extended xyz profiles:
+#: Angstrom/fs for GPUMD and Angstrom per ASE time unit,
+#: Angstrom * sqrt(amu/eV), for ASE
+_EXTXYZ_VELOCITY_FACTORS = {
+    ExtXYZProfile.PQ.value: 1.0,
+    ExtXYZProfile.ASE.value: 1.0e-10 * np.sqrt(_AMU_IN_KG / _EV_IN_J),
+    ExtXYZProfile.NEP.value: 1.0e-15,
+}
+
 
 
 class TrajectoryWriter(BaseWriter):
@@ -360,17 +375,25 @@ class TrajectoryWriter(BaseWriter):
         frame : AtomicSystem
             The frame to write.
         """
+        vel = None
+        if frame.has_vel:
+            factor = _EXTXYZ_VELOCITY_FACTORS[self.extxyz_profile.value]
+            vel = frame.vel * factor
+
+        forces = None
+        if frame.has_forces:
+            forces = self._convert_extxyz_energy_like(frame.forces)
+
         for i, atom in enumerate(frame.atoms):
             values = [self._extxyz_atom_label(atom)]
             values.extend(self._format_extxyz_value(value) for value in frame.pos[i])
 
             if frame.has_vel:
                 values.extend(
-                    self._format_extxyz_value(value) for value in frame.vel[i]
+                    self._format_extxyz_value(value) for value in vel[i]
                 )
 
             if frame.has_forces:
-                forces = self._convert_extxyz_energy_like(frame.forces)
                 values.extend(
                     self._format_extxyz_value(value) for value in forces[i]
                 )
