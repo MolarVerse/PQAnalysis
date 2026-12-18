@@ -370,7 +370,7 @@ def test_extxyz_frame_reader_parses_values_like_float():
     rng = np.random.default_rng(393)
     values = rng.normal(scale=1e3, size=(50, 7))
     tokens = [
-        [repr(value) for value in row[:3]]
+        [repr(float(value)) for value in row[:3]]
         + [f"{value:.17e}" for value in row[3:6]]
         + [f"{row[6]:.6f}"]
         for row in values
