@@ -1,1 +1,0 @@
-- `traj2extxyz` now converts velocities for the `ase` and `nep` profiles: Angstrom per ASE time unit for `ase` and Angstrom/fs for `nep`, instead of PQ's Angstrom/s (a factor of about 1e-14 and 1e-15).

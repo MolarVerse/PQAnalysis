@@ -1,1 +1,0 @@
-- PQ extended xyz files (`units=pq`) are read with the virial row by row, as PQ writes it, so `frame.virial` equals the `.vir` tensor instead of its transpose; `traj2extxyz` no longer swaps the off-diagonal virial components in the `nep` and `ase` profiles (#395).
