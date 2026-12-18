@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from PQAnalysis.io.traj_file import RawTrajectoryReader, TrajectoryReader
@@ -134,3 +135,39 @@ class BenchmarkRawTrajReader:
             return values[0, 0, 0]
 
         benchmark(read_batch)
+
+
+def _write_extxyz_trajectory(path, n_frames=20, n_atoms=1500):
+    rng = np.random.default_rng(393)
+    species = np.array(["O", "H", "H"] * (n_atoms // 3))
+    lines = []
+
+    for _ in range(n_frames):
+        values = rng.uniform(0.0, 20.0, size=(n_atoms, 6))
+        lines.append(
+            f"{n_atoms}\n"
+            'Lattice="20 0 0 0 20 0 0 0 20" '
+            "Properties=species:S:1:pos:R:3:forces:R:3 "
+            "energy=-1.0 pbc=\"T T T\"\n"
+        )
+        lines.extend(
+            f"{name} " + " ".join(f"{value:.8f}" for value in row) + "\n"
+            for name, row in zip(species, values)
+        )
+
+    path.write_text("".join(lines), encoding="utf-8")
+
+    return str(path)
+
+
+
+@pytest.mark.benchmark(group="ExtXYZTrajectoryReader")
+class BenchmarkExtXYZTrajReader:
+
+    def benchmark_read(self, benchmark, tmp_path):
+        filename = _write_extxyz_trajectory(tmp_path / "traj.extxyz")
+
+        def read():
+            return TrajectoryReader(filename).read()
+
+        benchmark(read)
